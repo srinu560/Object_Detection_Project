@@ -1,0 +1,9 @@
+django
+opencv-python
+numpy
+Pillow
+requests
+#Links
+#------
+#To download yolov3.weight: wget https://data.pjreddie.com/files/yolov3.weights
+#To download coco.names: 

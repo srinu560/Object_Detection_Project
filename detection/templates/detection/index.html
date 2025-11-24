@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Live Object Detection</title>
+    <style>
+        #inputCanvas, #outputCanvas {
+            width: 45%;  /* Adjust the width as desired */
+            margin: 10px;
+        }
+        #container {
+            display: flex;
+            justify-content: space-around;
+        }
+        #video{
+            display: none;
+        }
+    </style>
+    <script>
+        let video;
+        let inputCanvas, inputCtx, outputCanvas, outputCtx;
+
+        function startVideo() {
+            video = document.getElementById('video');
+            inputCanvas = document.getElementById('inputCanvas');
+            inputCtx = inputCanvas.getContext('2d');
+            outputCanvas = document.getElementById('outputCanvas');
+            outputCtx = outputCanvas.getContext('2d');
+
+            navigator.mediaDevices.getUserMedia({ video: true })
+                .then((stream) => {
+                    video.srcObject = stream;
+                    video.play();
+                    processVideo();
+                })
+                .catch((err) => {
+                    console.error("Error accessing the webcam: " + err);
+                });
+        }
+
+        function processVideo() {
+            setInterval(captureFrame, 1000);  // Capture a frame every second
+        }
+
+        function captureFrame() {
+            // Draw the current video frame to the input canvas
+            inputCanvas.width = video.videoWidth;
+            inputCanvas.height = video.videoHeight;
+            inputCtx.drawImage(video, 0, 0, inputCanvas.width, inputCanvas.height);
+
+            // Convert input canvas content to base64 and send to the server
+            const dataURL = inputCanvas.toDataURL('image/jpeg');
+            sendFrameToServer(dataURL);
+        }
+
+        function sendFrameToServer(dataURL) {
+            const csrftoken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+
+            fetch('/detection/detect_objects/', {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': csrftoken,
+                    'Content-Type': 'application/x-www-form-urlencoded'
+                },
+                body: new URLSearchParams({ 'image': dataURL })
+            })
+            .then(response => response.json())
+            .then(data => {
+                displayProcessedFrame(data.image);
+            })
+            .catch((error) => {
+                console.error('Error:', error);
+            });
+        }
+
+        function displayProcessedFrame(imageData) {
+            const img = new Image();
+            img.src = 'data:image/jpeg;base64,' + imageData;
+            img.onload = () => {
+                outputCtx.clearRect(0, 0, outputCanvas.width, outputCanvas.height);
+                outputCanvas.width = img.width;
+                outputCanvas.height = img.height;
+                outputCtx.drawImage(img, 0, 0);
+            };
+        }
+    </script>
+</head>
+<body onload="startVideo()">
+    <h1>Live Object Detection</h1>
+    <div id="container">
+        <canvas id="inputCanvas"></canvas>  <!-- Canvas for raw video input -->
+        <canvas id="outputCanvas"></canvas> <!-- Canvas for processed video output -->
+    </div>
+    <video id="video" autoplay></video> <!-- Hidden video element -->
+    <form method="post">{% csrf_token %}</form>
+</body>
+</html>
